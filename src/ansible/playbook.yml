@@ -5,9 +5,11 @@
   become: true
 
   roles:
+    - install_general_dependecies
     - docker_deploy
     - prepare_folder
     - minikube_deploy
     - registry_deploy
+    - moon_deploy
     - ui_tests_deploy
     - api_tests_deploy

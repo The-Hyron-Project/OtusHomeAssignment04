@@ -1,0 +1,16 @@
+---
+- name: Update cache
+  apt:
+    update_cache: yes
+
+- name: Install packages
+  apt:
+    name: "{{ item }}"
+    state: present
+  loop:
+    - curl
+    - apt-transport-https
+    - ca-certificates
+    - gnupg
+    - gnupg-agent
+    - software-properties-common

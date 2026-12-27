@@ -1,26 +1,12 @@
 ---
-- name: Change directory to /tmp
-  shell: cd /tmp
-
-- name: Update cache
-  apt:
-    update_cache: yes
-
-- name: Install packages
-  apt:
-    name: "{{ item }}"
-    state: present
-  loop:
-    - curl
-    - apt-transport-https
-    - ca-certificates
-    - gnupg
-
 - name: Install kubectl
   shell: curl -LO https://dl.k8s.io/release/`curl -LS https://dl.k8s.io/release/stable.txt`/bin/linux/amd64/kubectl && chmod +x ./kubectl
+  args:
+    chdir: /tmp
+    creates: /tmp/kubectl
 
 - name: Move kubectl to /usr/local/bin
-  shell: mv ./kubectl /usr/local/bin/kubectl
+  shell: mv /tmp/kubectl /usr/local/bin/kubectl
 
 - name: Update cache
   apt:
@@ -60,5 +46,5 @@
   shell: install minikube /usr/local/bin/
 
 - name: Start minikube
-  shell: minikube start --vm-driver=docker --insecure-registry="0.0.0.0/0,registry:5000" --mount --mount-string="/allure_report:/allure_report" && kubectl wait --for=condition=Ready nodes --all --timeout=120s
+  shell: sg docker -c 'minikube start --vm-driver=docker --insecure-registry="0.0.0.0/0,registry:5000" --mount --mount-string="/allure_report:/allure_report" && kubectl wait --for=condition=Ready nodes --all --timeout=120s'
   become: false

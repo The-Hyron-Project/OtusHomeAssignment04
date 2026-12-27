@@ -1,0 +1,64 @@
+---
+- name: Change directory to /tmp
+  shell: cd /tmp
+
+- name: Update cache
+  apt:
+    update_cache: yes
+
+- name: Install packages
+  apt:
+    name: "{{ item }}"
+    state: present
+  loop:
+    - curl
+    - apt-transport-https
+    - ca-certificates
+    - gnupg
+
+- name: Install kubectl
+  shell: curl -LO https://dl.k8s.io/release/`curl -LS https://dl.k8s.io/release/stable.txt`/bin/linux/amd64/kubectl && chmod +x ./kubectl
+
+- name: Move kubectl to /usr/local/bin
+  shell: mv ./kubectl /usr/local/bin/kubectl
+
+- name: Update cache
+  apt:
+    update_cache: yes
+
+- name: сreate directory /etc/apt/keyrings
+  file:
+    path=/etc/apt/keyrings
+    mode=0755
+    state=directory
+
+- name: Download and install repository key
+  shell: curl -fsSL https://pkgs.k8s.io/core:/stable:/v1.33/deb/Release.key |  gpg --batch --yes --dearmor -o /etc/apt/keyrings/kubernetes-apt-keyring.gpg && chmod 644 /etc/apt/keyrings/kubernetes-apt-keyring.gpg
+
+- name: Create repository
+  shell: echo 'deb [signed-by=/etc/apt/keyrings/kubernetes-apt-keyring.gpg] https://pkgs.k8s.io/core:/stable:/v1.33/deb/ /' |  tee /etc/apt/sources.list.d/kubernetes.list && chmod 644 /etc/apt/sources.list.d/kubernetes.list
+
+- name: Update cache
+  apt:
+    update_cache: yes
+
+- name: Install kubectl
+  apt:
+    name: kubectl
+    state: present
+
+- name: Download minikube
+  shell: curl -Lo minikube https://storage.googleapis.com/minikube/releases/latest/minikube-linux-amd64 && chmod +x minikube
+
+- name: сreate directory /usr/local/bin/
+  file:
+    path=/usr/local/bin/
+    mode=0755
+    state=directory
+
+- name: Install minikube
+  shell: install minikube /usr/local/bin/
+
+- name: Start minikube
+  shell: minikube start --vm-driver=docker --insecure-registry="0.0.0.0/0,registry:5000" --mount --mount-string="/allure_report:/allure_report" && kubectl wait --for=condition=Ready nodes --all --timeout=120s
+  become: false

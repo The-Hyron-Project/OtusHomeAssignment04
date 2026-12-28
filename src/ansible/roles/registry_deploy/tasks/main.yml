@@ -1,15 +1,77 @@
 ---
 - name: Apply registry manifest
-  shell: kubectl apply -f ./roles/registry_deploy/files/registry.yml
+  shell: |
+    cat << 'EOF' > registry.yaml
+    apiVersion: v1
+    kind: PersistentVolumeClaim
+    metadata:
+      name: registry-pvc
+    spec:
+      accessModes:
+        - ReadWriteOnce
+      resources:
+        requests:
+          storage: 5Gi
+    ---
+    apiVersion: apps/v1
+    kind: Deployment
+    metadata:
+      name: docker-registry
+    spec:
+      replicas: 1
+      selector:
+        matchLabels:
+          app: docker-registry
+      template:
+        metadata:
+          labels:
+            app: docker-registry
+        spec:
+          containers:
+            - name: registry
+              image: registry:2
+              ports:
+                - containerPort: 5000
+              resources:
+                requests:
+                  memory: "128Mi"
+                  cpu: "100m"
+                limits:
+                  memory: "512Mi"
+                  cpu: "500m"
+              volumeMounts:
+                - name: registry-data
+                  mountPath: /var/lib/registry
+          volumes:
+            - name: registry-data
+              persistentVolumeClaim:
+                claimName: registry-pvc
+    ---
+    apiVersion: v1
+    kind: Service
+    metadata:
+      name: registry-service
+    spec:
+      type: NodePort
+      selector:
+        app: docker-registry
+      ports:
+        - port: 5000
+          targetPort: 5000
+          nodePort: 30500
+    EOF
+    kubectl apply -f ./registry.yaml
 
 - name: Wait for registry to be ready
-  shell: kubectl wait --for=condition=Ready pod -l app=docker-registry --timeout=120s
+  shell: |
+         kubectl wait --for=condition=Ready pod -l app=docker-registry --timeout=120s
          until kubectl get svc registry-service -o jsonpath='{.spec.clusterIP}' 2>/dev/null; do
              sleep 2
          done
 
 - name: Starting port-forward
-  shell: nohup kubectl port-forward svc/registry-service 5000:5000 &
+  shell: |
+        nohup kubectl port-forward svc/registry-service 5000:5000 &
         until curl localhost:5000 2>/dev/null; do
             sleep 2
         done
@@ -18,7 +80,6 @@
   shell: kubectl get svc registry-service -o jsonpath="{.spec.clusterIP}"
   register: registry_ip
   changed_when: false
-  become: false
 
 - name: wait for registry to be ready
-  shell: minikube ssh "echo '{{ registry_ip.stdout }} registry' | sudo tee -a /etc/hosts"
+  shell: sg docker -c "minikube ssh \"echo '{{ registry_ip.stdout }} registry' | sudo tee -a /etc/hosts\""

@@ -9,7 +9,8 @@
     - docker_deploy
     - prepare_folder
     - minikube_deploy
-    - registry_deploy
+    - role: registry_deploy
+      become: false
     - moon_deploy
     - ui_tests_deploy
     - api_tests_deploy

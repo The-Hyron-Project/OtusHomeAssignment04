@@ -71,7 +71,7 @@
 
 - name: Starting port-forward
   shell: |
-        nohup kubectl port-forward svc/registry-service 5000:5000 &
+        setsid nohup kubectl port-forward svc/registry-service 5000:5000 </dev/null >/dev/null &
         until curl localhost:5000 2>/dev/null; do
             sleep 2
         done

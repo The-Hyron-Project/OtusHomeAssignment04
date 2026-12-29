@@ -1,3 +1,51 @@
-#SPDX-License-Identifier: MIT-0
 ---
-# tasks file for ui_tests_deploy
+- name: Getting registry ip
+  shell: kubectl get svc moon -n moon -o jsonpath='{.spec.clusterIP}'
+  register: moon_ip
+  changed_when: false
+  become: false
+
+- name: Clone ui tests repository
+  ansible.builtin.git:
+    repo: 'https://github.com/The-Hyron-Project/OtusHomeAssignment04UI.git'
+    dest: /tmp/ui-tests
+    version: master
+
+- name: Replace placeholder with ClusterIP
+  ansible.builtin.replace:
+    path: /tmp/ui-tests/devops/ui.tests.deployment.yaml
+    regexp: '"-Dmoon.ip=__MOON_IP__"'
+    replace: '"-Dmoon.ip={{ moon_ip.stdout }}"'
+
+- name: Build Docker image
+  community.docker.docker_image:
+    name: localhost:5000/ui-tests
+    source: build
+    build:
+      path: /tmp/ui-tests/
+      pull: true
+    push: false
+    force_source: true
+
+- name: Push Docker image
+  shell: sg docker -c "docker push localhost:5000/ui-tests"
+  become: false
+
+- name: Delete existing ui-tests
+  shell: kubectl delete job ui-tests --ignore-not-found=true
+  become: false
+
+- name: Start ui-tests
+  shell: kubectl apply -f /tmp/ui-tests/devops/ui.tests.deployment.yaml
+  become: false
+
+- name: Wait for tests to finish and collect the report
+  shell: |
+    set -e
+    kubectl wait --for=condition=complete job/ui-tests --timeout=900s
+  become: false
+    
+- name: Remove temporary folder
+  ansible.builtin.file:
+    path: /tmp/ui-tests/
+    state: absent

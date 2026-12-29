@@ -48,3 +48,7 @@
 - name: Start minikube
   shell: sg docker -c 'minikube start --vm-driver=docker --insecure-registry="0.0.0.0/0,registry:5000" --mount --mount-string="/allure_report:/allure_report" && kubectl wait --for=condition=Ready nodes --all --timeout=120s'
   become: false
+
+- name: Enable ingress
+  shell: sg docker -c 'minikube addons enable ingress'
+  become: false

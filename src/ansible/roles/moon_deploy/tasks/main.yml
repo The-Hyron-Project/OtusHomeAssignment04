@@ -1,3 +1,13 @@
-#SPDX-License-Identifier: MIT-0
 ---
-# tasks file for moon_deploy
+- name: Download and install helm
+  shell: curl -fsSL -o get_helm.sh https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-4 && chmod 700 get_helm.sh && ./get_helm.sh
+
+- name: Clone aerokube repository
+  ansible.builtin.git:
+    repo: 'https://github.com/aerokube/charts.git'
+    dest: /opt/moon
+    version: master
+
+- name: Install aerokube/moon2
+  shell: helm upgrade --install -n moon --create-namespace moon /opt/moon/moon2 --set ingress.host=localhost
+  become: false
